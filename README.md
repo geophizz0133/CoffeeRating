@@ -12,8 +12,9 @@ The whole app is one file, `index.html`, with no build step.
 - A main heading's score is the average of its tasted notes. Notes listed in
   `LOWERS` in `index.html` (such as Bitterness, Burnt and Cardboard) are
   subtracted instead of added.
-- The rating in the center is the average of the headings with a tasted note.
-- Scores run from -5 to 5. Striped areas on the wheel lower the rating.
+- Heading scores run from -5 to 5. Striped areas on the wheel lower the rating.
+- The overall rating in the center is the average of the headings with a tasted
+  note, plus 5, so it runs from 0 to 10 and 5 is neutral.
 
 ## Where it runs
 

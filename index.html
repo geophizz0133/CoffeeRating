@@ -147,11 +147,13 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+
 const nice=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s);return m?new Date(+m[1],m[2]-1,+m[3]).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'No date'};
 const newId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
 
-/* ---- scoring, -5 to 5: average of the notes tasted, with lowering notes subtracted; 0 means not tasted ---- */
+/* ---- scoring: a heading is the average of its tasted notes, lowering notes subtracted, so -5 to 5.
+   The overall rating averages the tasted headings and shifts that to 0 to 10 (5 is neutral); null when nothing is tasted ---- */
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 const tasted=(r,c)=>c.subs.filter(q=>r.scores[c.id][q.id]>0);
 const mainScore=(r,c)=>mean(tasted(r,c).map(q=>r.scores[c.id][q.id]*(q.bad?-1:1)));
-const overall=r=>mean(CATS.filter(c=>tasted(r,c).length).map(c=>mainScore(r,c)));
+const overall=r=>{const a=CATS.filter(c=>tasted(r,c).length).map(c=>mainScore(r,c));return a.length?mean(a)+5:null};
+const ten=v=>v===null?'–':(Math.round(v*10)/10).toFixed(1);
 const one=v=>{const n=Math.round(v*10)/10;return n?(n<0?'−':'')+Math.abs(n).toFixed(1):'0'};
 
 /* ---- one rating, with every field present and of the right type ---- */
@@ -161,7 +163,7 @@ const clean=(d={},id)=>{
     for(const s of c.subs){const v=Math.round(Number(d.scores?.[c.id]?.[s.id]));r.scores[c.id][s.id]=v>0?Math.min(5,v):0}}
   return r};
 const body=r=>({name:r.name.trim(),roastery:r.roastery.trim(),roast:r.roast,date:r.date,notes:r.notes,scores:r.scores,catNotes:r.catNotes,
-  mains:Object.fromEntries(CATS.map(c=>[c.id,Math.round(mainScore(r,c)*100)/100])),overall:Math.round(overall(r)*100)/100,enteredAt:r.enteredAt,updatedAt:new Date().toISOString()});
+  mains:Object.fromEntries(CATS.map(c=>[c.id,Math.round(mainScore(r,c)*100)/100])),overall:overall(r)===null?null:Math.round(overall(r)*100)/100,enteredAt:r.enteredAt,updatedAt:new Date().toISOString()});
 const content=r=>JSON.stringify([r.name,r.roastery,r.roast,r.dateSet&&r.date,r.notes,r.scores,r.catNotes]);
 const BLANK=content(clean());
 
@@ -197,8 +199,8 @@ const wheel=(r,sel)=>{
       s+=`<g ${live?`class="hit" data-c="${i}" data-s="${j}"`:''}><title>${c.name}, ${q.n}: ${k} (${WORDS[k]})${q.bad?', lowers the rating':''}</title>${g}<text transform="rotate(${(deg+(left?90:-90)).toFixed(2)})" x="${left?-LAB:LAB}" text-anchor="${left?'end':'start'}" dominant-baseline="central" font-size="21" font-weight="${k?600:400}" fill="${k?'#fff4ea':'#d9bfae'}">${label(q.n,left?-LAB:LAB)}</text></g>`});
   });
   const o=overall(r);
-  s+=`<circle r="${HUB-3}" fill="#fff4ea"/><text text-anchor="middle" y="5" font-size="31" font-weight="600" fill="#2a1712">${one(o)}</text><text text-anchor="middle" y="21" font-size="14" fill="#2a1712">Rating</text><title>Overall rating: ${one(o)}, on a scale from −5 to 5</title>`;
-  return `<svg viewBox="-436 -436 872 872" role="img" aria-label="Flavor wheel. Overall rating ${one(o)}, from −5 to 5. ${CATS.map(c=>c.name+' '+one(mainScore(r,c))).join(', ')}.">${s}</svg>`};
+  s+=`<circle r="${HUB-3}" fill="#fff4ea"/><text text-anchor="middle" y="5" font-size="31" font-weight="600" fill="#2a1712">${ten(o)}</text><text text-anchor="middle" y="21" font-size="14" fill="#2a1712">Rating</text><title>Overall rating: ${o===null?'nothing scored yet':ten(o)+' out of 10'}</title>`;
+  return `<svg viewBox="-436 -436 872 872" role="img" aria-label="Flavor wheel. Overall rating ${o===null?'not scored yet':ten(o)+' out of 10'}. ${CATS.map(c=>c.name+' '+one(mainScore(r,c))).join(', ')}.">${s}</svg>`};
 
 /* ---- state ---- */
 const KEY='coffee-ratings-draft';
@@ -211,7 +213,7 @@ const say=t=>{$('msg').textContent=t};
 const drawWheel=()=>{$('wheel').innerHTML=wheel(cur(),sel)};
 const drawScore=()=>{CATS.forEach((c,i)=>{$('v-'+c.id).textContent=one(mainScore(cur(),c));$('p-'+c.id).classList.toggle('sel',i===sel)})};
 const drawPanel=()=>{const r=cur();
-  $('panel').innerHTML=`<h2>Flavors</h2><p class="soft" style="margin-top:6px">0 none, 1 faint, 2 light, 3 moderate, 4 strong, 5 intense. The rating runs from −5 to 5.</p>`+CATS.map((c,i)=>`<section class="flavor" id="p-${c.id}" style="--c:${c.c}" aria-label="${c.name}"><div class="cathead"><h2><span class="dot" style="background:${c.c}"></span>${c.name}<span class="soft" id="v-${c.id}" style="font-size:20px"></span></h2></div>
+  $('panel').innerHTML=`<h2>Flavors</h2><p class="soft" style="margin-top:6px">0 none, 1 faint, 2 light, 3 moderate, 4 strong, 5 intense. Each heading runs from −5 to 5, and the overall rating from 0 to 10.</p>`+CATS.map((c,i)=>`<section class="flavor" id="p-${c.id}" style="--c:${c.c}" aria-label="${c.name}"><div class="cathead"><h2><span class="dot" style="background:${c.c}"></span>${c.name}<span class="soft" id="v-${c.id}" style="font-size:20px"></span></h2></div>
   ${c.subs.map((s,j)=>`<fieldset role="radiogroup" aria-label="${c.name}, ${s.n}${s.bad?', lowers the rating':''}"><span>${s.n}${s.bad?'<small>Lowers rating</small>':''}</span><div class="dial${s.bad?' bad':''}">${WORDS.map((w,n)=>`<label><input type="radio" id="s-${c.id}-${s.id}-${n}" name="s-${i}-${j}" data-c="${i}" data-s="${j}" value="${n}" aria-label="${n}, ${w}" ${r.scores[c.id][s.id]===n?'checked':''}>${n}</label>`).join('')}</div></fieldset>`).join('')}
   <label class="f" style="margin-top:14px">${c.name} notes<textarea id="n-${c.id}" data-n="${c.id}" maxlength="5000" placeholder="What did you notice?"></textarea></label></section>`).join('');
   for(const c of CATS)$('n-'+c.id).value=r.catNotes[c.id];
@@ -274,8 +276,8 @@ const drawList=()=>{
   const q=$('q').value.trim().toLowerCase(),ro=$('q-roast').value,by=$('q-sort').value;
   const hit=rows.filter(r=>(!ro||r.roast===ro)&&(!q||[r.name,r.roastery,r.notes,...Object.values(r.catNotes)].join('\n').toLowerCase().includes(q)));
   const nm=(a,b)=>a.name.localeCompare(b.name),dt=(a,b)=>b.date.localeCompare(a.date)||b.enteredAt.localeCompare(a.enteredAt);
-  hit.sort({date:dt,name:(a,b)=>nm(a,b)||dt(a,b),roastery:(a,b)=>a.roastery.localeCompare(b.roastery)||nm(a,b),overall:(a,b)=>overall(b)-overall(a)||dt(a,b)}[by]);
-  $('list').innerHTML=hit.map(r=>`<li><a href="#coffee-${esc(r.id)}">${mini(r)}<div><h3>${esc(r.name)}</h3><p>${esc([r.roastery,r.roast].filter(Boolean).join(', '))}</p><p>${nice(r.date)}</p><p>Rating ${one(overall(r))}${top3(r)?'. '+top3(r):''}</p></div></a><button type="button" data-del="${esc(r.id)}" aria-label="Delete ${esc(r.name)}">Delete</button></li>`).join('');
+  hit.sort({date:dt,name:(a,b)=>nm(a,b)||dt(a,b),roastery:(a,b)=>a.roastery.localeCompare(b.roastery)||nm(a,b),overall:(a,b)=>(overall(b)??-1)-(overall(a)??-1)||dt(a,b)}[by]);
+  $('list').innerHTML=hit.map(r=>`<li><a href="#coffee-${esc(r.id)}">${mini(r)}<div><h3>${esc(r.name)}</h3><p>${esc([r.roastery,r.roast].filter(Boolean).join(', '))}</p><p>${nice(r.date)}</p><p>Rating ${ten(overall(r))}${top3(r)?'. '+top3(r):''}</p></div></a><button type="button" data-del="${esc(r.id)}" aria-label="Delete ${esc(r.name)}">Delete</button></li>`).join('');
   const none=ready&&!fail&&!rows.length;$('empty').hidden=!none;$('tools').hidden=!rows.length;
   $('state').hidden=none;
   $('state').textContent=fail||(!ready?'Loading your ratings…':hit.length?hit.length+(hit.length===1?' rating':' ratings'):'No ratings match. Clear the search or roast level to see them all.')};
@@ -285,7 +287,7 @@ const drawOne=id=>{const r=rows.find(x=>x.id===id),v=$('v-one');
   if(!r){v.className='sheet full end';v.innerHTML=`<div class="wrap"><p>${esc(fail||(ready?'This rating is no longer saved.':'Loading this rating…'))}</p><a href="#results">All past ratings</a></div>`;return}
   v.className='split';
   v.innerHTML=`<div class="stage">${wheel(r,null)}<p>Striped areas lower the rating.</p></div><div class="sheet end"><div style="display:grid;gap:16px"><a href="#results">All past ratings</a><h2 class="any">${esc(r.name)}</h2>
-  <dl><dt>Roastery</dt><dd>${esc(r.roastery||'Not entered')}</dd><dt>Roast level</dt><dd>${esc(r.roast||'Not entered')}</dd><dt>Date sampled</dt><dd>${nice(r.date)}</dd><dt>Rating</dt><dd>${one(overall(r))}, on a scale from −5 to 5</dd></dl>
+  <dl><dt>Roastery</dt><dd>${esc(r.roastery||'Not entered')}</dd><dt>Roast level</dt><dd>${esc(r.roast||'Not entered')}</dd><dt>Date sampled</dt><dd>${nice(r.date)}</dd><dt>Overall rating</dt><dd>${overall(r)===null?'Nothing scored':ten(overall(r))+' out of 10'}</dd></dl>
   ${r.notes?`<p class="note pre">${esc(r.notes)}</p>`:''}
   <div class="row"><button type="button" class="go" id="b-edit">Edit</button><button type="button" id="b-again">Rate it again</button><button type="button" id="b-del">Delete</button></div></div>
   <div>${CATS.map(c=>{const any=c.subs.filter(s=>r.scores[c.id][s.id]);return`<div class="cat" style="--c:${c.c}"><h3><span class="dot" style="background:${c.c}"></span>${c.name}<b>${one(mainScore(r,c))}</b></h3>${any.map(s=>{const k=r.scores[c.id][s.id];return`<div class="bar"><span>${s.n}</span><span><i style="width:${k*20}%${s.bad?';background-image:var(--hatch)':''}"></i></span><span>${s.bad?'−':''}${k}</span></div>`}).join('')}${r.catNotes[c.id]?`<p class="pre">${esc(r.catNotes[c.id])}</p>`:''}</div>`}).join('')}</div></div>`;
