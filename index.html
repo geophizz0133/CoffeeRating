@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Coffee ratings</title>
-<meta name="claude:search" content="A coffee tasting log built around a round flavor wheel. Rate each flavor note from 0 to 5, where flaws such as bitterness lower the rating, see eleven main scores drawn as a circular radar plot, add notes, roastery and roast level, then save and reopen past ratings. Dark espresso background with a colorful wheel. Also called a cupping journal, coffee scorecard or flavor wheel.">
+<meta name="claude:search" content="A coffee tasting log built around a round flavor wheel. Rate each flavor note from 0 to 5, where flaws such as bitterness lower the rating, see eleven main scores drawn as a circular radar plot, add notes, roastery and roast level, then save and reopen past ratings, or keep copies as files on the computer. Dark espresso background with a colorful wheel. Also called a cupping journal, coffee scorecard or flavor wheel.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Gabarito:wght@500;600&display=swap">
 <style>
@@ -60,6 +60,7 @@ fieldset>span{font-weight:500;line-height:1.25}small{display:block;font-size:13p
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:14px}
 .save{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);margin:0 -3px;padding:12px 3px 14px;z-index:1}
 .note{background:var(--field);border-radius:10px;padding:12px 14px}
+#files-msg{flex:1 1 240px}
 .list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:12px}
 .list li{display:grid;grid-template-rows:1fr auto;border-radius:14px;background:var(--roast)}.list button{justify-self:end;margin:0 12px 12px;color:var(--foam)}
 .list a{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;height:100%;padding:12px;border-radius:14px;background:var(--roast);color:var(--foam);text-decoration:none}
@@ -107,12 +108,13 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0}d
 
 <section id="v-results" class="sheet full end" hidden><div class="wrap">
   <h2>Past ratings</h2>
-  <p class="soft local" hidden>Ratings are saved in this browser, on this device only. Clearing the browser’s data removes them.</p>
+  <p class="soft local" hidden>Ratings are saved in this browser, on this device only. Clearing the browser’s data removes them, so save copies to your computer now and then.</p>
   <div class="tools" id="tools">
     <label class="f">Search<input id="q" type="search" placeholder="Name, roastery or notes"></label>
     <label class="f">Roast level<select id="q-roast"></select></label>
     <label class="f">Sort by<select id="q-sort"><option value="date">Newest sampled</option><option value="name">Coffee name</option><option value="roastery">Roastery</option><option value="overall">Highest rating</option></select></label>
   </div>
+  <div class="row" id="files"><button type="button" id="b-out">Save to a folder</button><button type="button" id="b-in">Load from files</button><input type="file" id="in-files" accept=".json,application/json" multiple hidden><span class="soft grow any" id="files-msg" role="status"></span></div>
   <p id="state" class="soft" role="status">Loading your ratings…</p>
   <ul class="list" id="list"></ul>
   <div class="empty" id="empty" hidden><div id="empty-w"></div><h3>No ratings saved yet</h3><p class="soft">Each coffee you save appears here with its own wheel.</p><a href="#rate">Rate your first coffee</a></div>
@@ -140,6 +142,8 @@ const CATS=[
 /* higher scores on these notes lower the rating; on every other note they raise it */
 const LOWERS={sour:['locker_room'],vegetative:['hay_like'],papery:['cardboard','paper','wood'],musty:['dusty','moldy','musty'],chemical:['medicinal','skunky','rubber'],roast:['burnt','acrid','ashy'],overall:['bitterness','astringency']};
 for(const c of CATS)for(const q of c.subs)q.bad=!!LOWERS[c.id]?.includes(q.id);
+/* true on the public copy (GitHub Pages) and local files; false on the Claude page */
+const LOCAL=location.protocol==='file:'||/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
 const ROASTS=['Light','Medium-light','Medium','Medium-dark','Dark'];
 const WORDS=['None','Faint','Light','Moderate','Strong','Intense'];
 const $=i=>document.getElementById(i);
@@ -307,6 +311,53 @@ const route=(e)=>{const h=location.hash.slice(1),one=h.startsWith('coffee-'),v=o
   for(const k of ['rate','results']){const on=k===v||(one&&k==='results');on?$('nav-'+k).setAttribute('aria-current','page'):$('nav-'+k).removeAttribute('aria-current')}
   if(one)drawOne(h.slice(7));if(e)scrollTo(0,0)};
 
+/* ---- copies on the person's computer ----
+   Chrome and Edge on the public page write one file per rating into a folder they pick; files are never
+   deleted, except an older copy of the same rating whose name or date changed. Everywhere else one file is downloaded. */
+const FOLDER=LOCAL&&typeof showDirectoryPicker==='function';
+let downloads=null;
+const note=t=>{$('files-msg').textContent=t};
+const many=n=>n+(n===1?' rating':' ratings');
+const pack1=list=>JSON.stringify({app:'coffee-ratings',version:1,ratings:list.map(r=>({id:r.id,...body(r)}))},null,2);
+const fileName=r=>[r.date,r.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').replace(/^\.+/,'').trim().slice(0,60),r.id].filter(Boolean).join(' ')+'.json';
+const toFolder=async list=>{
+  const dir=await showDirectoryPicker({id:'coffee-ratings',mode:'readwrite',startIn:'documents'});
+  const old=[];for await(const k of dir.keys())old.push(k);
+  let n=0;
+  try{for(const r of list){note('Saving '+(n+1)+' of '+list.length+'…');const name=fileName(r);
+    const w=await(await dir.getFileHandle(name,{create:true})).createWritable();await w.write(pack1([r]));await w.close();n++;
+    for(const k of old)if(k!==name&&k.endsWith(' '+r.id+'.json'))await dir.removeEntry(k).catch(()=>{})}}
+  catch(e){throw Error('Only '+n+' of '+list.length+' ratings were saved to “'+dir.name+'”. Check that the folder can be written to, then try again.')}
+  return'Saved '+many(n)+' to “'+dir.name+'”.'};
+const toDownload=async list=>{
+  const filename='coffee-ratings-'+today()+'.json',data=pack1(list);
+  if(!LOCAL){await downloads.save({filename,data});return'Saved '+many(list.length)+' as a file.'}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  return'Sent '+many(list.length)+' to your downloads as '+filename+'.'};
+$('b-out').onclick=async()=>{const b=$('b-out');
+  if(!rows.length){note('There are no saved ratings yet.');return}
+  b.disabled=true;note('');
+  try{note(await(FOLDER?toFolder:toDownload)(rows.slice()))}
+  catch(e){note(e?.name==='AbortError'||e?.code==='declined'?'Nothing was saved.':e?.code==='rate_limited'?'Wait a moment, then try again.':e?.code?'This view can’t save files. Open the page in a web browser and try again.':e?.message||'Nothing was saved. Try again.')}
+  b.disabled=false};
+$('b-in').onclick=()=>{if(!db||!ready){note('Your saved ratings aren’t loaded yet, so nothing can be added.');return}$('in-files').click()};
+$('in-files').onchange=async()=>{
+  const files=[...$('in-files').files],b=$('b-in');$('in-files').value='';if(!files.length)return;
+  b.disabled=true;let added=0,have=0,bad=0,stop='';const ids=new Set(rows.map(r=>r.id));
+  for(const f of files){let list=null;
+    try{const d=JSON.parse(await f.text());if(d?.app==='coffee-ratings'&&Array.isArray(d.ratings))list=d.ratings}catch{}
+    if(!list){bad++;continue}
+    for(const d of list){if(stop)break;
+      if(!d||typeof d.name!=='string'||!d.name.trim()){bad++;continue}
+      const r=clean(d,/^[\w-]{1,80}$/.test(d.id)?d.id:newId());if(!/^\d{4}-\d\d-\d\d$/.test(r.date))r.date=today();
+      if(ids.has(r.id)){have++;continue}
+      note('Loading '+r.name+'…');
+      try{await db.collection('ratings').doc(r.id).set(JSON.parse(JSON.stringify(body(r))));ids.add(r.id);added++}catch(e){stop=problem(e)}}}
+  b.disabled=false;
+  note([stop,'Added '+many(added)+'.',have?many(have)+' already here, left unchanged.':'',bad?bad+(bad===1?' item was':' items were')+' not a coffee rating.':''].filter(Boolean).join(' '))};
+if(!FOLDER)$('b-out').textContent='Save to a file';
+if(!LOCAL){$('b-out').hidden=true;(async()=>{try{downloads=await window.claude?.use?.('downloads')||null}catch{}$('b-out').hidden=!downloads})()}
+
 /* ---- events ---- */
 const opts=ROASTS.map(x=>`<option>${x}</option>`).join('');
 $('f-roast').innerHTML='<option value="">Choose…</option>'+opts;$('q-roast').innerHTML='<option value="">Any</option>'+opts;
@@ -329,7 +380,6 @@ addEventListener('hashchange',route);
 
 /* ---- public copy (GitHub Pages or a local file): ratings are kept in this browser.
    It offers the same calls as the Claude database, and is never used on the Claude page ---- */
-const LOCAL=location.protocol==='file:'||/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
 const localDb=()=>{
   const SAVED='coffee-ratings-saved',subs=[];
   const read=()=>{const d=JSON.parse(localStorage.getItem(SAVED)||'{}');if(!d||typeof d!=='object'||Array.isArray(d))throw Error('unreadable');return d};

@@ -27,6 +27,19 @@ The whole app is one file, `index.html`, with no build step.
 
 No ratings are stored in this repo.
 
+## Copies on your computer
+
+Past ratings has two buttons:
+
+- **Save to a folder** (Chrome and Edge, public page): pick a folder and each
+  rating is written there as its own `.json` file. Saving again updates those
+  files. Deleting a rating in the app does not delete its file.
+- **Save to a file** (Safari, Firefox, phones and the Claude page): browsers there
+  do not allow writing to a folder, so all ratings are saved as one `.json` file.
+
+**Load from files** adds ratings from either kind of file. Ratings already on the
+page are left as they are.
+
 ## Changing the flavors
 
 Headings and notes are in `CATS` in `index.html`. Each note's saved id comes
