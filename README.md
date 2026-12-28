@@ -18,11 +18,14 @@ The whole app is one file, `index.html`, with no build step.
 
 ## Where it runs
 
-The page is hosted as a private Claude artifact and keeps ratings in that
-artifact's database (the `ratings` collection, writable only by the owner).
-Pushing to this repo does not update the hosted page, and saved ratings are not
-stored here. Opened as a local file, the wheel and form work but nothing can be
-saved to the database.
+- **Public page:** <https://geophizz0133.github.io/CoffeeRating/>, published from
+  `main` with GitHub Pages. Ratings are saved in the visitor's own browser
+  (`localStorage`), on that device only, and are lost if its site data is cleared.
+  A local copy of `index.html` works the same way.
+- **Claude page:** the owner's private copy, hosted as a Claude artifact, keeps
+  ratings in that artifact's database. Pushing here does not update it.
+
+No ratings are stored in this repo.
 
 ## Changing the flavors
 

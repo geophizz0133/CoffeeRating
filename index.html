@@ -100,12 +100,14 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0}d
       <label class="f">General notes<textarea id="f-notes" maxlength="10000"></textarea></label>
     </div>
     <div id="panel"></div>
+    <p class="soft local" hidden>Ratings are saved in this browser, on this device only.</p>
     <div class="save row"><button class="go" id="save">Save rating</button><button type="button" id="clear">Clear</button><button type="button" id="up">Wheel</button><span class="grow" id="msg" role="status"></span></div>
   </form>
 </section>
 
 <section id="v-results" class="sheet full end" hidden><div class="wrap">
   <h2>Past ratings</h2>
+  <p class="soft local" hidden>Ratings are saved in this browser, on this device only. Clearing the browser’s data removes them.</p>
   <div class="tools" id="tools">
     <label class="f">Search<input id="q" type="search" placeholder="Name, roastery or notes"></label>
     <label class="f">Roast level<select id="q-roast"></select></label>
@@ -325,6 +327,22 @@ $('list').addEventListener('click',e=>{const b=e.target.closest('[data-del]'),r=
 for(const k of ['q','q-roast','q-sort'])$(k).addEventListener('input',drawList);
 addEventListener('hashchange',route);
 
+/* ---- public copy (GitHub Pages or a local file): ratings are kept in this browser.
+   It offers the same calls as the Claude database, and is never used on the Claude page ---- */
+const LOCAL=location.protocol==='file:'||/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+const localDb=()=>{
+  const SAVED='coffee-ratings-saved',subs=[];
+  const read=()=>{const d=JSON.parse(localStorage.getItem(SAVED)||'{}');if(!d||typeof d!=='object'||Array.isArray(d))throw Error('unreadable');return d};
+  const tell=()=>{for(const f of subs)f()};
+  const write=d=>{try{localStorage.setItem(SAVED,JSON.stringify(d))}catch(e){throw{code:e?.name==='QuotaExceededError'?'quota_exceeded':'storage blocked'}}tell()};
+  addEventListener('storage',e=>{if(e.key===SAVED||e.key===null)tell()});
+  return{collection:()=>({
+    onSnapshot(next,error){const f=()=>{let d;try{d=read()}catch(e){error(e);return}next({metadata:{fromCache:false},docs:Object.entries(d).map(([id,v])=>({id,exists:true,data:()=>v}))})};subs.push(f);f()},
+    doc:id=>({
+      async set(v){write({...read(),[id]:v})},
+      async update(v){const d=read();if(!d[id])throw{code:'invalid_argument'};write({...d,[id]:{...d[id],...v}})},
+      async delete(){const d=read();delete d[id];write(d)}})})}};
+
 /* ---- start ---- */
 const start=d=>{
   if(!d?.draft){try{d=JSON.parse(localStorage.getItem(KEY))}catch{}}
@@ -333,15 +351,16 @@ const start=d=>{
 const refresh=()=>{drawList();if(location.hash.startsWith('#coffee-'))route()};
 const connect=async()=>{
   const late=setTimeout(()=>{if(!ready){fail='Your ratings can’t be reached yet. Still trying…';refresh()}},10000);
-  try{db=await window.claude?.use?.('db')||null}catch{db=null}
+  try{db=LOCAL&&!window.claude?localDb():await window.claude?.use?.('db')||null}catch{db=null}
   if(!db){clearTimeout(late);ready=true;fail='Saved ratings aren’t available in this view. Open the page signed in to Claude.';refresh();return}
   db.collection('ratings').onSnapshot(s=>{
     rows=s.docs.map(x=>({...clean(x.data(),x.id),dateSet:true}));
     if(!s.metadata?.fromCache){clearTimeout(late);ready=true;fail=''}
     refresh()},
-  ()=>{clearTimeout(late);ready=true;fail='The connection to your saved ratings was lost. Reload the page to see them.';refresh()})};
+  ()=>{clearTimeout(late);ready=true;fail=LOCAL?'This browser isn’t letting the page read saved ratings. Check that it allows site data, then reload.':'The connection to your saved ratings was lost. Reload the page to see them.';refresh()})};
 const hot=window.claude?.hot;
 if(hot?.ready)hot.ready(start);else start(hot?.data??{});
+for(const e of document.querySelectorAll('.local'))e.hidden=!LOCAL;
 connect();
 }
 </script>
