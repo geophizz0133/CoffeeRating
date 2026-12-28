@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coffee ratings</title>
+<meta name="claude:search" content="A coffee tasting log built around a round flavor wheel. Rate each flavor note from 0 to 5, where flaws such as bitterness lower the rating, see eleven main scores drawn as a circular radar plot, add notes, roastery and roast level, then save and reopen past ratings. Dark espresso background with a colorful wheel. Also called a cupping journal, coffee scorecard or flavor wheel.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Gabarito:wght@500;600&display=swap">
+<style>
+:root{--hatch:repeating-linear-gradient(135deg,#1d0f0bb8 0 3px,transparent 3px 7px);color-scheme:dark;--roast:#2a1712;--roast2:#3b231b;--foam:#fff4ea;--foam2:#d9bfae;
+--bg:#1b0f0b;--ink:#fbeee3;--soft:#cbb0a0;--line:#4a3027;--field:#2a1912;--go:#ff7288;--goink:#2a0a10}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+dialog{width:min(420px,calc(100vw - 32px));padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#000a}dialog h2{font-size:22px;overflow-wrap:anywhere}dialog p{margin:10px 0 18px}
+body{margin:0;background:var(--roast);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--go)}
+h1,h2,h3{font-family:Gabarito,Figtree,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0}
+h2{font-size:28px}h3{font-size:20px}p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:10px;background:transparent;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+.go{background:var(--go);color:var(--goink);border-color:transparent;font-weight:600}
+input,select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+textarea{min-height:88px;resize:vertical;display:block}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+label.f{display:block;font-weight:500}label.f>*{margin-top:4px;font-weight:400}
+.soft{color:var(--soft)}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.grow{flex:1}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;padding:14px max(16px,3vw);color:var(--foam)}
+header h1{font-size:26px;flex:1 0 auto}
+nav{display:flex;gap:6px}
+nav a{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;color:var(--foam);text-decoration:none;font-weight:500}
+nav a[aria-current]{background:var(--foam);color:var(--roast)}
+.split{display:grid;grid-template-columns:minmax(0,1fr)}
+.stage{color:var(--foam);padding:0 8px 16px;text-align:center}
+.stage svg{display:block;width:100%;max-width:720px;margin:auto;height:auto}
+.stage p{color:var(--foam2);font-size:15px;padding:0 8px}
+.sheet{background:var(--bg);padding:26px max(16px,3vw) 0;display:grid;gap:28px;align-content:start}
+.sheet.end{padding-bottom:40px}
+@media(min-width:1000px){
+#up{display:none}
+.split{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:calc(100vh - 72px)}
+.stage{position:sticky;top:0;align-self:start}.stage svg{max-width:min(100%,calc(100vh - 110px))}
+.sheet{border-top-left-radius:22px}}
+svg text{font-family:Figtree,system-ui,sans-serif}
+svg .hit{cursor:pointer}svg .hit:hover .cell{stroke:#fff4ea;stroke-width:1.5}
+.cathead{display:flex;align-items:center;gap:10px}
+.cathead h2{flex:1;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.flavor{border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px;scroll-margin-top:12px}.flavor.sel{border-color:var(--c);box-shadow:0 0 0 1px var(--c)}
+.dot{width:16px;height:16px;border-radius:50%;flex:none;align-self:center}
+fieldset{border:0;margin:0;padding:8px 0;display:grid;grid-template-columns:minmax(84px,1fr) minmax(0,288px);gap:10px;align-items:center;border-bottom:1px solid var(--line)}
+fieldset>span{font-weight:500;line-height:1.25}small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+.bad label.on::before{content:'';position:absolute;inset:auto 0 0;height:9px;border-radius:0 0 8px 8px;background:var(--hatch)}
+.dial{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.dial label{position:relative;display:grid;place-items:center;height:44px;border-radius:9px;background:var(--field);border:1px solid var(--line);cursor:pointer;font-weight:500}
+.dial input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}
+.dial label.on{background:var(--c);color:#1d0f0b;border-color:var(--c)}
+.dial label.zero{background:var(--line);color:var(--ink);border-color:var(--soft)}
+.dial label:focus-within{outline:3px solid var(--go);outline-offset:1px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:14px}
+.save{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);margin:0 -3px;padding:12px 3px 14px;z-index:1}
+.note{background:var(--field);border-radius:10px;padding:12px 14px}
+.list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:12px}
+.list li{display:grid;grid-template-rows:1fr auto;border-radius:14px;background:var(--roast)}.list button{justify-self:end;margin:0 12px 12px;color:var(--foam)}
+.list a{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;height:100%;padding:12px;border-radius:14px;background:var(--roast);color:var(--foam);text-decoration:none}
+.list a:hover{background:var(--roast2)}.list svg{width:96px;height:96px;display:block}
+.list h3,.any{overflow-wrap:anywhere}.list p{font-size:14px;color:var(--foam2);overflow-wrap:anywhere}
+.full{min-height:calc(100vh - 72px)}.wrap{max-width:1240px;width:100%;margin:auto;display:grid;gap:22px}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}
+.empty{text-align:center;padding:40px 0;display:grid;gap:14px;justify-items:center}
+.empty svg{width:min(280px,70vw);height:auto;background:var(--roast);border-radius:50%}
+.cat{border-top:1px solid var(--line);padding:14px 0}
+.cat h3{display:flex;gap:10px;align-items:center}.cat h3 b{margin-left:auto}
+.bar{display:grid;grid-template-columns:110px minmax(0,1fr) 24px;gap:10px;align-items:center;font-size:15px;margin-top:6px}
+.bar i{display:block;height:9px;border-radius:0 4px 4px 0;background:var(--c)}
+.bar span:nth-child(2){background:var(--field);border-radius:0 4px 4px 0}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere}.cat .pre{margin-top:10px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><h1>Coffee ratings</h1>
+<nav aria-label="Views"><a href="#rate" id="nav-rate">Rate a coffee</a><a href="#results" id="nav-results">Past ratings</a></nav></header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3.2" height="7" fill="#1d0f0b" fill-opacity=".72"/></pattern></defs></svg>
+<main>
+<section id="v-rate" class="split">
+  <div class="stage"><div id="wheel"></div><p id="hint">Pick a flavor heading on the wheel, then score its notes.</p><p>Striped areas lower the rating.</p></div>
+  <form class="sheet" id="form" novalidate>
+    <div class="row note" id="editing" hidden><span class="grow any" id="editing-t"></span><button type="button" id="cancel">Cancel editing</button></div>
+    <div style="display:grid;gap:14px">
+      <h2>The coffee</h2>
+      <div class="two">
+        <label class="f">Coffee name<input id="f-name" maxlength="200" autocomplete="off"></label>
+        <label class="f">Roastery<input id="f-roastery" maxlength="200" autocomplete="off" list="roasteries"></label>
+        <label class="f">Roast level<select id="f-roast"></select></label>
+        <label class="f">Date sampled<input id="f-date" type="date"></label>
+      </div>
+      <datalist id="roasteries"></datalist>
+      <label class="f">General notes<textarea id="f-notes" maxlength="10000"></textarea></label>
+    </div>
+    <div id="panel"></div>
+    <div class="save row"><button class="go" id="save">Save rating</button><button type="button" id="clear">Clear</button><button type="button" id="up">Wheel</button><span class="grow" id="msg" role="status"></span></div>
+  </form>
+</section>
+
+<section id="v-results" class="sheet full end" hidden><div class="wrap">
+  <h2>Past ratings</h2>
+  <div class="tools" id="tools">
+    <label class="f">Search<input id="q" type="search" placeholder="Name, roastery or notes"></label>
+    <label class="f">Roast level<select id="q-roast"></select></label>
+    <label class="f">Sort by<select id="q-sort"><option value="date">Newest sampled</option><option value="name">Coffee name</option><option value="roastery">Roastery</option><option value="overall">Highest rating</option></select></label>
+  </div>
+  <p id="state" class="soft" role="status">Loading your ratings…</p>
+  <ul class="list" id="list"></ul>
+  <div class="empty" id="empty" hidden><div id="empty-w"></div><h3>No ratings saved yet</h3><p class="soft">Each coffee you save appears here with its own wheel.</p><a href="#rate">Rate your first coffee</a></div>
+</div></section>
+
+<section id="v-one" hidden></section>
+</main>
+<dialog id="ask" aria-labelledby="ask-t"><h2 id="ask-t"></h2><p id="ask-p" role="status"></p><div class="row"><button type="button" class="go" id="ask-yes"></button><button type="button" id="ask-no">Keep it</button></div></dialog>
+
+<script>
+{
+const CATS=[
+['fruity','Fruity','#ef5b6b',['Berry','Citrus','Apple','Grape']],
+['sour','Sour','#d3b012',['Acetic Acid','Alcohol','Locker Room']],
+['vegetative','Vegetative','#55ad4b',['Olive Oil','Salad','Hay-like']],
+['papery','Papery','#c3b5a8',['Cardboard','Paper','Wood']],
+['musty','Musty','#5f9bdb',['Earthy','Dusty','Moldy','Musty']],
+['chemical','Chemical','#b088de',['Salty','Medicinal','Skunky','Rubber']],
+['roast','Roast','#e07a35',['Burnt','Acrid','Ashy','Smoky','Grain']],
+['spices','Spices','#e26aa8',['Cinnamon','Nutmeg','Other']],
+['nutty','Nutty','#c79a5b',['Peanut','Hazelnut']],
+['sweet','Sweet','#35b3a5',['Chocolate','Brown Sugar','Molasses','Vanilla','Other']],
+['overall','Overall','#a5d8ee',['Freshness','Bitterness','Astringency','Generally Coffee-like']]
+].map(([id,name,c,subs])=>({id,name,c,subs:subs.map(n=>({n,id:n.toLowerCase().replace(/[^a-z]+/g,'_')}))}));
+/* higher scores on these notes lower the rating; on every other note they raise it */
+const LOWERS={sour:['locker_room'],vegetative:['hay_like'],papery:['cardboard','paper','wood'],musty:['dusty','moldy','musty'],chemical:['medicinal','skunky','rubber'],roast:['burnt','acrid','ashy'],overall:['bitterness','astringency']};
+for(const c of CATS)for(const q of c.subs)q.bad=!!LOWERS[c.id]?.includes(q.id);
+const ROASTS=['Light','Medium-light','Medium','Medium-dark','Dark'];
+const WORDS=['None','Faint','Light','Moderate','Strong','Intense'];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const nice=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s);return m?new Date(+m[1],m[2]-1,+m[3]).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}):'No date'};
+const newId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);
+
+/* ---- scoring, -5 to 5: average of the notes tasted, with lowering notes subtracted; 0 means not tasted ---- */
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const tasted=(r,c)=>c.subs.filter(q=>r.scores[c.id][q.id]>0);
+const mainScore=(r,c)=>mean(tasted(r,c).map(q=>r.scores[c.id][q.id]*(q.bad?-1:1)));
+const overall=r=>mean(CATS.filter(c=>tasted(r,c).length).map(c=>mainScore(r,c)));
+const one=v=>{const n=Math.round(v*10)/10;return n?(n<0?'−':'')+Math.abs(n).toFixed(1):'0'};
+
+/* ---- one rating, with every field present and of the right type ---- */
+const clean=(d={},id)=>{
+  const t=v=>typeof v==='string'?v:'',r={id:id||t(d.id)||newId(),name:t(d.name),roastery:t(d.roastery),roast:t(d.roast),date:t(d.date),dateSet:!!d.dateSet,notes:t(d.notes),enteredAt:t(d.enteredAt),scores:{},catNotes:{}};
+  for(const c of CATS){r.catNotes[c.id]=t(d.catNotes?.[c.id]);r.scores[c.id]={};
+    for(const s of c.subs){const v=Math.round(Number(d.scores?.[c.id]?.[s.id]));r.scores[c.id][s.id]=v>0?Math.min(5,v):0}}
+  return r};
+const body=r=>({name:r.name.trim(),roastery:r.roastery.trim(),roast:r.roast,date:r.date,notes:r.notes,scores:r.scores,catNotes:r.catNotes,
+  mains:Object.fromEntries(CATS.map(c=>[c.id,Math.round(mainScore(r,c)*100)/100])),overall:Math.round(overall(r)*100)/100,enteredAt:r.enteredAt,updatedAt:new Date().toISOString()});
+const content=r=>JSON.stringify([r.name,r.roastery,r.roast,r.dateSet&&r.date,r.notes,r.scores,r.catNotes]);
+const BLANK=content(clean());
+
+/* ---- the round plot ---- */
+const HUB=44,RIM=170,HEAD=224,CELL=230,CELLH=14,LAB=308,TAU=Math.PI*2,STEP=TAU/CATS.length;
+const pt=(r,a)=>(r*Math.sin(a)).toFixed(2)+' '+(-r*Math.cos(a)).toFixed(2);
+const wedge=(r0,r1,a,b)=>`M${pt(r1,a)}A${r1} ${r1} 0 0 1 ${pt(r1,b)}L${pt(r0,b)}A${r0} ${r0} 0 0 0 ${pt(r0,a)}Z`;
+const HATCH='fill="url(#hatch)" pointer-events="none"';
+const plot=(r,h,rim)=>CATS.map((c,i)=>{const v=mainScore(r,c),g=.012;
+  if(!v)return'';const d=wedge(h,h+(rim-h)*Math.abs(v)/5,i*STEP+g,(i+1)*STEP-g);
+  return `<path d="${d}" fill="${c.c}"><title>${c.name}: ${one(v)}</title></path>${v<0?`<path d="${d}" ${HATCH}/>`:''}`}).join('');
+const mini=r=>`<svg viewBox="-100 -100 200 200" aria-hidden="true"><circle r="98" fill="#160a07"/>${[1,2,3,4,5].map(n=>`<circle r="${14+n*16.4}" fill="none" stroke="#5a3d31"/>`).join('')}${plot(r,14,96)}</svg>`;
+/* long names take two lines on the wheel */
+const label=(n,x)=>{const i=n.lastIndexOf(' ');return n.length<14?n:`<tspan x="${x}" y="-10">${n.slice(0,i)}</tspan><tspan x="${x}" y="11">${n.slice(i+1)}</tspan>`};
+let uid=0;
+const wheel=(r,sel)=>{
+  const u='w'+(++uid),live=sel!==null;let s='';
+  s+=`<circle r="${RIM}" fill="#160a07"/>`;
+  for(let n=1;n<=5;n++)s+=`<circle r="${HUB+(RIM-HUB)*n/5}" fill="none" stroke="#5a3d31"/>`;
+  CATS.forEach((c,i)=>{s+=`<path d="M${pt(HUB,i*STEP)}L${pt(RIM,i*STEP)}" stroke="#5a3d31"/>`});
+  s+=plot(r,HUB,RIM);
+  for(let n=1;n<=5;n++)s+=`<text x="0" y="${-(HUB+(RIM-HUB)*n/5)+6}" text-anchor="middle" font-size="14" fill="#fff4ea" stroke="#160a07" stroke-width="4" paint-order="stroke">${n}</text>`;
+  CATS.forEach((c,i)=>{
+    const a=i*STEP,b=a+STEP,m=(a+b)/2,flip=m>Math.PI/2&&m<Math.PI*1.5,v=mainScore(r,c);
+    const arc=(id,rad)=>`<path id="${u+id+i}" fill="none" d="${flip?`M${pt(rad,b)}A${rad} ${rad} 0 0 0 ${pt(rad,a)}`:`M${pt(rad,a)}A${rad} ${rad} 0 0 1 ${pt(rad,b)}`}"/>`;
+    const on=(id,size,w,t)=>`<text font-size="${size}" font-weight="${w}" fill="#1d0f0b" text-anchor="middle"><textPath href="#${u+id+i}" startOffset="50%">${t}</textPath></text>`;
+    s+=`<g ${live?`class="hit" data-c="${i}"`:''}><path d="${wedge(RIM+4,HEAD,a+.008,b-.008)}" fill="${c.c}" ${sel===i?'stroke="#fff4ea" stroke-width="4"':''}/>${arc('n',flip?214:200)}${arc('v',flip?191:180)}${on('n',19,600,c.name)}${on('v',17,500,one(v))}</g>`;
+    const w=STEP/c.subs.length;
+    c.subs.forEach((q,j)=>{
+      const x=a+j*w,y=x+w,k=r.scores[c.id][q.id],mid=(x+y)/2,left=mid>Math.PI,deg=mid*360/TAU;let g='';
+      for(let n=1;n<=5;n++)g+=`<path class="cell" ${live?`data-v="${n}"`:''} d="${wedge(CELL+(n-1)*CELLH,CELL+n*CELLH-2,x+.007,y-.007)}" fill="${c.c}" fill-opacity="${n<=k?1:.2}"/>`;
+      if(q.bad&&k)g+=`<path d="${wedge(CELL,CELL+k*CELLH-2,x+.007,y-.007)}" ${HATCH}/>`;
+      s+=`<g ${live?`class="hit" data-c="${i}" data-s="${j}"`:''}><title>${c.name}, ${q.n}: ${k} (${WORDS[k]})${q.bad?', lowers the rating':''}</title>${g}<text transform="rotate(${(deg+(left?90:-90)).toFixed(2)})" x="${left?-LAB:LAB}" text-anchor="${left?'end':'start'}" dominant-baseline="central" font-size="21" font-weight="${k?600:400}" fill="${k?'#fff4ea':'#d9bfae'}">${label(q.n,left?-LAB:LAB)}</text></g>`});
+  });
+  const o=overall(r);
+  s+=`<circle r="${HUB-3}" fill="#fff4ea"/><text text-anchor="middle" y="5" font-size="31" font-weight="600" fill="#2a1712">${one(o)}</text><text text-anchor="middle" y="21" font-size="14" fill="#2a1712">Rating</text><title>Overall rating: ${one(o)}, on a scale from −5 to 5</title>`;
+  return `<svg viewBox="-436 -436 872 872" role="img" aria-label="Flavor wheel. Overall rating ${one(o)}, from −5 to 5. ${CATS.map(c=>c.name+' '+one(mainScore(r,c))).join(', ')}.">${s}</svg>`};
+
+/* ---- state ---- */
+const KEY='coffee-ratings-draft';
+let draft=clean(),edit=null,base='',sel=0,rows=[],db=null,ready=false,saving=false,fail='',shown='',tried='';
+const cur=()=>edit||draft;
+const pack=()=>({draft,edit,base,sel});
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(pack()))}catch{}try{window.claude?.hot?.snapshot?.(pack)}catch{}};
+const say=t=>{$('msg').textContent=t};
+
+const drawWheel=()=>{$('wheel').innerHTML=wheel(cur(),sel)};
+const drawScore=()=>{CATS.forEach((c,i)=>{$('v-'+c.id).textContent=one(mainScore(cur(),c));$('p-'+c.id).classList.toggle('sel',i===sel)})};
+const drawPanel=()=>{const r=cur();
+  $('panel').innerHTML=`<h2>Flavors</h2><p class="soft" style="margin-top:6px">0 none, 1 faint, 2 light, 3 moderate, 4 strong, 5 intense. The rating runs from −5 to 5.</p>`+CATS.map((c,i)=>`<section class="flavor" id="p-${c.id}" style="--c:${c.c}" aria-label="${c.name}"><div class="cathead"><h2><span class="dot" style="background:${c.c}"></span>${c.name}<span class="soft" id="v-${c.id}" style="font-size:20px"></span></h2></div>
+  ${c.subs.map((s,j)=>`<fieldset role="radiogroup" aria-label="${c.name}, ${s.n}${s.bad?', lowers the rating':''}"><span>${s.n}${s.bad?'<small>Lowers rating</small>':''}</span><div class="dial${s.bad?' bad':''}">${WORDS.map((w,n)=>`<label><input type="radio" id="s-${c.id}-${s.id}-${n}" name="s-${i}-${j}" data-c="${i}" data-s="${j}" value="${n}" aria-label="${n}, ${w}" ${r.scores[c.id][s.id]===n?'checked':''}>${n}</label>`).join('')}</div></fieldset>`).join('')}
+  <label class="f" style="margin-top:14px">${c.name} notes<textarea id="n-${c.id}" data-n="${c.id}" maxlength="5000" placeholder="What did you notice?"></textarea></label></section>`).join('');
+  for(const c of CATS)$('n-'+c.id).value=r.catNotes[c.id];
+  paint();drawScore()};
+const paint=()=>{for(const i of $('panel').querySelectorAll('input[type=radio]')){i.parentNode.className=i.checked?(i.value==='0'?'zero':'on'):''}};
+const drawFields=()=>{const r=cur();for(const k of ['name','roastery','notes'])$('f-'+k).value=r[k];
+  $('f-roast').value=r.roast;$('f-date').value=r.dateSet?r.date:today();
+  $('editing').hidden=!edit;if(edit)$('editing-t').textContent='Editing '+(JSON.parse(base)[0]||'saved rating');
+  $('save').textContent=edit?'Save changes':'Save rating';$('clear').hidden=!!edit};
+const drawRate=()=>{drawWheel();drawPanel();drawFields()};
+const wide=matchMedia('(min-width:1000px)'),calm=matchMedia('(prefers-reduced-motion:reduce)');
+const show=(e,block)=>e.scrollIntoView({block,behavior:calm.matches?'auto':'smooth'});
+const pick=i=>{sel=i;drawWheel();drawScore();keep();show($('p-'+CATS[i].id),'start')};
+const setScore=(i,j,v,fromWheel)=>{const c=CATS[i];sel=i;cur().scores[c.id][c.subs[j].id]=v;say('');keep();
+  $('s-'+c.id+'-'+c.subs[j].id+'-'+v).checked=true;paint();drawScore();drawWheel();
+  if(fromWheel&&wide.matches)show($('p-'+c.id),'nearest')};
+
+/* confirmation box: stays open until answered; do() returns an error message, or nothing when it worked */
+let act=null,busy=false;
+const ask=(title,text,yes,fn)=>{act=fn;$('ask-t').textContent=title;$('ask-p').textContent=text;$('ask-yes').textContent=yes;$('ask').showModal();$('ask-no').focus()};
+$('ask-no').onclick=()=>{if(!busy)$('ask').close()};
+$('ask').addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+$('ask-yes').onclick=async()=>{if(busy||!act)return;busy=true;$('ask-yes').disabled=$('ask-no').disabled=true;
+  let bad;try{bad=await act()}catch(e){bad='That didn’t work. Try again. ('+(e?.code||e?.message||'unknown error')+')'}
+  busy=false;$('ask-yes').disabled=$('ask-no').disabled=false;
+  if(bad)$('ask-p').textContent=bad;else{act=null;$('ask').close()}};
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+const askDelete=r=>ask('Delete '+r.name+'?','This removes the rating and its notes for good. It can’t be undone.','Delete rating',async()=>{
+  if(!db)return'Not deleted: the page isn’t connected to your saved ratings. Reload it and try again.';
+  $('ask-p').textContent='Deleting…';
+  const go=()=>Promise.race([db.collection('ratings').doc(r.id).delete(),pause(15000).then(()=>{throw{code:'no answer'}})]);
+  try{try{await go()}catch(e){if(e?.code!=='unavailable')throw e;await pause(800);await go()}}
+  catch(e){return'Not deleted. '+(e?.code==='invalid_argument'?'Only the owner of this page can delete ratings.':'Your saved ratings can’t be reached. Try again.')+' ('+(e?.code||e?.message||'unknown error')+')'}
+  rows=rows.filter(x=>x.id!==r.id);if(edit?.id===r.id){edit=null;base='';keep();drawRate()}
+  drawList();$('state').hidden=false;$('state').textContent='Deleted '+r.name+'.';location.hash='results'});
+
+/* ---- saved ratings ---- */
+const problem=e=>e?.code==='invalid_argument'?'This rating was not saved. Only the owner of this page can save here.':e?.code==='quota_exceeded'?'The database is full. Delete some old ratings, then save again.':'Not saved: the database can’t be reached. Your rating is still here, so try again.';
+const save=async()=>{
+  if(saving)return;const r=cur();
+  if(!r.name.trim()){say('Add a coffee name to save.');$('f-name').focus();return}
+  if(!db){say(ready?'Ratings can’t be saved in this view. Open the page signed in to Claude.':'Still connecting. Try again in a moment.');return}
+  if(!edit&&tried!==r.id&&rows.some(x=>x.id===r.id))r.id=newId();
+  if(!r.dateSet||!r.date)r.date=today();
+  if(!r.enteredAt)r.enteredAt=new Date().toISOString();
+  saving=true;tried=r.id;$('save').disabled=true;say('Saving…');
+  const slow=setTimeout(()=>say('Still saving. Check your connection.'),10000),sent=content(r),isEdit=!!edit;
+  try{const ref=db.collection('ratings').doc(r.id),data=JSON.parse(JSON.stringify(body(r)));
+    await(isEdit?ref.update(data):ref.set(data));
+    if(content(r)===sent){if(isEdit){edit=null;base=''}else draft=clean();sel=0;
+      const row={...clean(data,r.id),dateSet:true};rows=rows.filter(x=>x.id!==r.id).concat(row);
+      keep();say('');drawRate();drawList();location.hash='coffee-'+r.id}
+    else say('Saved, but you changed something since. Save again to keep it.');
+  }catch(e){say(isEdit&&e?.code==='invalid_argument'?'Not saved. This rating may have been deleted, or you don’t have permission to change it.':problem(e))}
+  finally{clearTimeout(slow);saving=false;$('save').disabled=false}};
+
+const top3=r=>CATS.map(c=>[c.name,mainScore(r,c)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]).join(', ');
+const drawList=()=>{
+  $('roasteries').innerHTML=[...new Set(rows.map(r=>r.roastery).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join('');
+  const q=$('q').value.trim().toLowerCase(),ro=$('q-roast').value,by=$('q-sort').value;
+  const hit=rows.filter(r=>(!ro||r.roast===ro)&&(!q||[r.name,r.roastery,r.notes,...Object.values(r.catNotes)].join('\n').toLowerCase().includes(q)));
+  const nm=(a,b)=>a.name.localeCompare(b.name),dt=(a,b)=>b.date.localeCompare(a.date)||b.enteredAt.localeCompare(a.enteredAt);
+  hit.sort({date:dt,name:(a,b)=>nm(a,b)||dt(a,b),roastery:(a,b)=>a.roastery.localeCompare(b.roastery)||nm(a,b),overall:(a,b)=>overall(b)-overall(a)||dt(a,b)}[by]);
+  $('list').innerHTML=hit.map(r=>`<li><a href="#coffee-${esc(r.id)}">${mini(r)}<div><h3>${esc(r.name)}</h3><p>${esc([r.roastery,r.roast].filter(Boolean).join(', '))}</p><p>${nice(r.date)}</p><p>Rating ${one(overall(r))}${top3(r)?'. '+top3(r):''}</p></div></a><button type="button" data-del="${esc(r.id)}" aria-label="Delete ${esc(r.name)}">Delete</button></li>`).join('');
+  const none=ready&&!fail&&!rows.length;$('empty').hidden=!none;$('tools').hidden=!rows.length;
+  $('state').hidden=none;
+  $('state').textContent=fail||(!ready?'Loading your ratings…':hit.length?hit.length+(hit.length===1?' rating':' ratings'):'No ratings match. Clear the search or roast level to see them all.')};
+
+const drawOne=id=>{const r=rows.find(x=>x.id===id),v=$('v-one');
+  const key=r?content(r):'none'+ready+fail;if(shown===id+key)return;shown=id+key;
+  if(!r){v.className='sheet full end';v.innerHTML=`<div class="wrap"><p>${esc(fail||(ready?'This rating is no longer saved.':'Loading this rating…'))}</p><a href="#results">All past ratings</a></div>`;return}
+  v.className='split';
+  v.innerHTML=`<div class="stage">${wheel(r,null)}<p>Striped areas lower the rating.</p></div><div class="sheet end"><div style="display:grid;gap:16px"><a href="#results">All past ratings</a><h2 class="any">${esc(r.name)}</h2>
+  <dl><dt>Roastery</dt><dd>${esc(r.roastery||'Not entered')}</dd><dt>Roast level</dt><dd>${esc(r.roast||'Not entered')}</dd><dt>Date sampled</dt><dd>${nice(r.date)}</dd><dt>Rating</dt><dd>${one(overall(r))}, on a scale from −5 to 5</dd></dl>
+  ${r.notes?`<p class="note pre">${esc(r.notes)}</p>`:''}
+  <div class="row"><button type="button" class="go" id="b-edit">Edit</button><button type="button" id="b-again">Rate it again</button><button type="button" id="b-del">Delete</button></div></div>
+  <div>${CATS.map(c=>{const any=c.subs.filter(s=>r.scores[c.id][s.id]);return`<div class="cat" style="--c:${c.c}"><h3><span class="dot" style="background:${c.c}"></span>${c.name}<b>${one(mainScore(r,c))}</b></h3>${any.map(s=>{const k=r.scores[c.id][s.id];return`<div class="bar"><span>${s.n}</span><span><i style="width:${k*20}%${s.bad?';background-image:var(--hatch)':''}"></i></span><span>${s.bad?'−':''}${k}</span></div>`}).join('')}${r.catNotes[c.id]?`<p class="pre">${esc(r.catNotes[c.id])}</p>`:''}</div>`}).join('')}</div></div>`;
+  $('b-edit').onclick=()=>{
+    if(edit&&edit.id!==r.id&&content(edit)!==base){location.hash='rate';say('Save or cancel these changes first.');return}
+    if(!edit||edit.id!==r.id){edit=clean(JSON.parse(JSON.stringify(r)),r.id);edit.dateSet=true;base=content(edit);sel=0}
+    keep();say('');drawRate();location.hash='rate'};
+  $('b-again').onclick=()=>{
+    if(edit&&content(edit)!==base||content(draft)!==BLANK){location.hash='rate';say('Finish or clear this rating first.');return}
+    edit=null;base='';draft=clean({name:r.name,roastery:r.roastery,roast:r.roast});sel=0;keep();say('');drawRate();location.hash='rate'};
+  $('b-del').onclick=()=>askDelete(r)};
+
+const route=(e)=>{const h=location.hash.slice(1),one=h.startsWith('coffee-'),v=one?'one':h==='results'?'results':'rate';
+  for(const k of ['rate','results','one'])$('v-'+k).hidden=k!==v;
+  for(const k of ['rate','results']){const on=k===v||(one&&k==='results');on?$('nav-'+k).setAttribute('aria-current','page'):$('nav-'+k).removeAttribute('aria-current')}
+  if(one)drawOne(h.slice(7));if(e)scrollTo(0,0)};
+
+/* ---- events ---- */
+const opts=ROASTS.map(x=>`<option>${x}</option>`).join('');
+$('f-roast').innerHTML='<option value="">Choose…</option>'+opts;$('q-roast').innerHTML='<option value="">Any</option>'+opts;
+const coarse=matchMedia('(pointer:coarse)');
+if(!coarse.matches)$('hint').textContent='Click a ring beside any note to score it from 1 to 5. Click the same ring again to clear it.';
+$('wheel').addEventListener('click',e=>{const g=e.target.closest('[data-c]');if(!g)return;const i=+g.dataset.c,v=+e.target.dataset.v;
+  if(v&&!coarse.matches){const j=+g.dataset.s,c=CATS[i];setScore(i,j,cur().scores[c.id][c.subs[j].id]===v?0:v,true)}else pick(i)});
+$('up').onclick=()=>scrollTo({top:0,behavior:calm.matches?'auto':'smooth'});
+$('panel').addEventListener('change',e=>{const d=e.target.dataset;if(e.target.type==='radio')setScore(+d.c,+d.s,+e.target.value)});
+$('panel').addEventListener('input',e=>{const n=e.target.dataset.n;if(n){cur().catNotes[n]=e.target.value;say('');keep()}});
+for(const k of ['name','roastery','roast','notes'])$('f-'+k).addEventListener('input',e=>{cur()[k]=e.target.value;say('');keep()});
+$('f-date').addEventListener('input',e=>{const r=cur();r.date=e.target.value;r.dateSet=!!e.target.value;keep()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!cur().dateSet)$('f-date').value=today()});
+$('form').addEventListener('submit',e=>{e.preventDefault();save()});
+$('cancel').onclick=()=>{const id=edit.id;edit=null;base='';sel=0;keep();say('');drawRate();location.hash='coffee-'+id};
+$('clear').onclick=()=>ask('Clear this rating?','Everything you’ve entered for it will be removed. Saved ratings are not affected.','Clear it',()=>{draft=clean();sel=0;keep();say('');drawRate()});
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-del]'),r=b&&rows.find(x=>x.id===b.dataset.del);if(r)askDelete(r)});
+for(const k of ['q','q-roast','q-sort'])$(k).addEventListener('input',drawList);
+addEventListener('hashchange',route);
+
+/* ---- start ---- */
+const start=d=>{
+  if(!d?.draft){try{d=JSON.parse(localStorage.getItem(KEY))}catch{}}
+  if(d?.draft){draft=clean(d.draft);if(d.edit&&typeof d.base==='string'&&d.base){edit=clean(d.edit);base=d.base}sel=CATS[d.sel]?d.sel:0}
+  $('empty-w').innerHTML=mini(clean());drawRate();drawList();route()};
+const refresh=()=>{drawList();if(location.hash.startsWith('#coffee-'))route()};
+const connect=async()=>{
+  const late=setTimeout(()=>{if(!ready){fail='Your ratings can’t be reached yet. Still trying…';refresh()}},10000);
+  try{db=await window.claude?.use?.('db')||null}catch{db=null}
+  if(!db){clearTimeout(late);ready=true;fail='Saved ratings aren’t available in this view. Open the page signed in to Claude.';refresh();return}
+  db.collection('ratings').onSnapshot(s=>{
+    rows=s.docs.map(x=>({...clean(x.data(),x.id),dateSet:true}));
+    if(!s.metadata?.fromCache){clearTimeout(late);ready=true;fail=''}
+    refresh()},
+  ()=>{clearTimeout(late);ready=true;fail='The connection to your saved ratings was lost. Reload the page to see them.';refresh()})};
+const hot=window.claude?.hot;
+if(hot?.ready)hot.ready(start);else start(hot?.data??{});
+connect();
+}
+</script>
+</body>
+</html>
